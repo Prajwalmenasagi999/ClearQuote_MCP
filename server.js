@@ -256,4 +256,193 @@ app.get("/", (req, res) => {
       </tr>`;
     })
     .join("");
+  res.send(`ClearQuote | Dashboard${baseStyles}
+
+ClearQuote
+Zero-AI B2B Proposal & Sign-Off Hub
+
+
+
+Connect to Claude via MCP: Add this Remote MCP URL in Claude → Settings → Connectors:
+
+${baseUrl}/mcp
+
+
+
+Active Proposals (${proposals.length})
++ New Manual Proposal
+${rows}
+
+Proposal	Client	Total	Status	Actions
+
+Step 1: Create Your 2 App Files on GitHub (5 Minutes)Export to Sheets
+`);
+});
+// Create Manual Proposal Form
+app.get("/new", (req, res) => {
+res.send(`New Proposal${baseStyles}
+ClearQuote
+
+Create Proposal
+Proposal Title
+Client Name
+Client Email
+
+
+Currency
+Tax %
+Timeline
+Scope & Terms
+Line Item Description
+Quantity
+Unit Price
+
+Create Proposal
+
+
+`);
+});
+app.post("/new", (req, res) => {
+const proposals = loadProposals();
+const id = "cq-" + Math.random().toString(36).substring(2, 7);
+proposals.unshift({
+id,
+title: req.body.title,
+clientName: req.body.clientName,
+clientEmail: req.body.clientEmail || "",
+currency: req.body.currency || "USD",
+taxPercent: Number(req.body.taxPercent || 0),
+timeline: req.body.timeline || "2 Weeks",
+notes: req.body.notes || "",
+status: "Sent",
+approvedBy: "",
+createdAt: new Date().toISOString(),
+items: [
+{
+description: req.body.itemDesc || "Service",
+qty: Number(req.body.itemQty || 1),
+unitPrice: Number(req.body.itemPrice || 0)
+}
+]
+});
+saveProposals(proposals);
+res.redirect("/");
+});
+// Edit Proposal (Human-in-the-loop editing)
+app.get("/edit/:id", (req, res) => {
+const proposals = loadProposals();
+const p = proposals.find((x) => x.id === req.params.id);
+if (!p) return res.status(404).send("Proposal not found");
+const itemsHtml = p.items
+.map(
+(it, i) =>  <div class="grid-2" style="background:#f8fafc;padding:10px;border-radius:6px;margin-bottom:8px;"> <div><label>Item ${i + 1} Description</label><input name="desc_${i}" value="${esc(it.description)}"></div> <div class="grid-2"> <div><label>Qty</label><input name="qty_${i}" type="number" value="${it.qty}"></div> <div><label>Unit Price</label><input name="price_${i}" type="number" step="0.01" value="${it.unitPrice}"></div> </div> </div>
+)
+.join("");
+res.send(`Edit ${esc(p.title)}${baseStyles}
+← Back to DashboardView Public Client Link →
+
+Edit Proposal (${esc(p.id)})
+Proposal Title
+Client Name
+Status
+
+${["Draft", "Sent", "Approved", "Revision Requested"]
+.map((s) => <option value="${s}" ${p.status === s ? "selected" : ""}>${s}</option>)
+.join("")}
+
+
+
+
+Currency
+Tax %
+Timeline
+Scope & Terms
+${esc(p.notes)}
+Deliverables & Pricing
+${itemsHtml}
+Save Changes
+
+
+`);
+});
+app.post("/edit/:id", (req, res) => {
+const proposals = loadProposals();
+const idx = proposals.findIndex((x) => x.id === req.params.id);
+if (idx === -1) return res.status(404).send("Not found");
+const p = proposals[idx];
+p.title = req.body.title;
+p.clientName = req.body.clientName;
+p.status = req.body.status;
+p.currency = req.body.currency;
+p.taxPercent = Number(req.body.taxPercent || 0);
+p.timeline = req.body.timeline;
+p.notes = req.body.notes;
+p.items = p.items.map((_, i) => ({
+description: req.body[desc_${i}] || "Item",
+qty: Number(req.body[qty_${i}] || 1),
+unitPrice: Number(req.body[price_${i}] || 0)
+}));
+saveProposals(proposals);
+res.redirect("/");
+});
+// Public Client Sign-Off Page (Stays live after Claude chat ends)
+app.get("/p/:id", (req, res) => {
+const proposals = loadProposals();
+const p = proposals.find((x) => x.id === req.params.id);
+if (!p) return res.status(404).send("Proposal not found");
+const totals = calcTotals(p);
+const itemRows = p.items
+.map(
+(it) => `
+${esc(it.description)}
+${it.qty}\(esc(p.currency)\){Number(it.unitPrice).toFixed(2)}\(esc(p.currency)\){(it.qty * it.unitPrice).toFixed(2)}`
+)
+.join("");
+const approvalSection =
+p.status === "Approved"
+? <div style="background:#dcfce7;border:1px solid #86efac;padding:16px;border-radius:8px;color:#166534;"> <strong>&#10003; Approved &amp; Signed Off</strong>${p.approvedBy ?  by ${esc(p.approvedBy)} : ""} </div>
+: <form method="POST" action="/p/${esc(p.id)}/approve" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"> <input name="approverName" placeholder="Enter your full name to sign off" required style="max-width:280px;margin:0;"> <button type="submit" class="btn btn-green">Approve &amp; Sign Off Proposal</button> </form>;
+res.send(`${esc(p.title)} | Proposal${baseStyles}
+
+ClearQuote
+<span class="badge ${p.status.split(" ")[0]}">${esc(p.status)}
+
+
+
+
+Prepared For ${esc(p.clientName)}
+${esc(p.title)}
+
+
+Estimated Timeline
+${esc(p.timeline)}
+
+${esc(p.notes || "Standard scope of work and deliverables.")}
+${itemRows}
+
+Deliverable	Qty	Unit Price	Amount
+
+Table 2Export to Sheets
+Subtotal: ${esc(p.currency)} ${totals.subtotal.toFixed(2)}
+Tax (${p.taxPercent}%): ${esc(p.currency)} ${totals.tax.toFixed(2)}
+Total: ${esc(p.currency)} ${totals.total.toFixed(2)}
+
+
+Client Approval
+${approvalSection}
+
+`);
+});
+app.post("/p/:id/approve", (req, res) => {
+const proposals = loadProposals();
+const idx = proposals.findIndex((x) => x.id === req.params.id);
+if (idx !== -1) {
+proposals[idx].status = "Approved";
+proposals[idx].approvedBy = req.body.approverName || "Client";
+saveProposals(proposals);
+}
+res.redirect(/p/${req.params.id});
+});
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(ClearQuote running on port ${PORT}));
 
