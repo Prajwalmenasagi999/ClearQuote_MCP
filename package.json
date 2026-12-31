@@ -1,0 +1,15 @@
+{
+  "name": "clearquote-mcp",
+  "version": "1.0.0",
+  "description": "Interactive B2B Proposal & Sign-Off Hub powered by MCP with zero internal AI",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "zod": "^3.24.1"
+  }
+}
