@@ -36,7 +36,7 @@ app.get("/p/:id", (req, res) => {
   const p = proposals.find(x => x.id == req.params.id);
   if (!p) return res.status(404).send("Proposal not found");
   const rows = p.items.map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>Rs ${i.price}</td><td>Rs ${i.qty * i.price}</td></tr>`).join("");
-  res.send(page(p.title, `<h1>${esc(p.title)}</h1><p>Client: <b>${esc(p.client)}</b> Status: <span class="badge">${esc(p.status)}</span></p><table><tr><th>Deliverable</th><th>Qty</th><th>Unit Price</th><th>Amount</th></tr>${rows}</table><h3>Total: Rs ${total(p)}</h3><a class="btn" href="/p/${p.id}/edit">Edit Proposal</a> <form method="POST" action="/p/${p.id}/approve" style="display:inline"><button class="green">Approve Proposal</button></form> <a href="/">Back</a>`));
+   res.send(page(p.title, `<h1>${esc(p.title)}</h1><p>Client: <b>${esc(p.client)}</b> Status: <span class="badge">${esc(p.status)}</span></p><table><tr><th>Deliverable</th><th>Qty</th><th>Unit Price</th><th>Amount</th></tr>${rows}</table><h3>Total: Rs ${total(p)}</h3><form method="POST" action="/p/${p.id}/approve" style="display:inline"><button class="green">Approve Proposal</button></form>`));
 });
 
 app.get("/p/:id/edit", (req, res) => {
