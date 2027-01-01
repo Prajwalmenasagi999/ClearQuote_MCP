@@ -36,7 +36,7 @@ app.get("/p/:id", (req, res) => {
   const p = proposals.find(x => x.id == req.params.id);
   if (!p) return res.status(404).send("Proposal not found");
   const rows = p.items.map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>Rs ${i.price}</td><td>Rs ${i.qty * i.price}</td></tr>`).join("");
-    res.send(page(p.title, `<h1>${esc(p.title)}</h1><p>Client: <b>${esc(p.client)}</b> Status: <span class="badge">${esc(p.status)}</span></p><table><tr><th>Deliverable</th><th>Qty</th><th>Unit Price</th><th>Amount</th></tr>${rows}</table><h3>Total: Rs ${total(p)}</h3><form method="POST" action="/p/${p.id}/approve" style="display:inline" onsubmit="return confirm('Approve this proposal?')"><button class="green">Approve Proposal</button></form>`));
+     res.send(page(p.title, `<h1>${esc(p.title)}</h1><p>Client: <b>${esc(p.client)}</b> Status: <span class="badge">${esc(p.status)}</span></p><table><tr><th>Deliverable</th><th>Qty</th><th>Unit Price</th><th>Amount</th></tr>${rows}</table><h3>Total: Rs ${total(p)}</h3><form method="POST" action="/p/${p.id}/approve" style="display:inline" onsubmit="return confirm('Approve this proposal?')"><button class="green">Approve Proposal</button></form> <form method="POST" action="/p/${p.id}/reject" style="display:inline" onsubmit="return confirm('Reject this proposal?')"><button style="background:#dc2626;color:white">Reject Proposal</button></form>`));
 });
 
 app.get("/p/:id/reopen", (req, res) => { const p = proposals.find(x => x.id == req.params.id); if (p) p.status = "Draft"; res.redirect("/"); });
@@ -53,6 +53,7 @@ app.post("/p/:id/edit", (req, res) => {
   p.client = req.body.client; p.title = req.body.title; p.status = req.body.status; p.items = parseItems(req.body.items);
   res.redirect(`/p/${p.id}`);
 });
+  app.post("/p/:id/reject", (req, res) => { const p = proposals.find(x => x.id == req.params.id); if (p) p.status = "Rejected"; res.redirect("/p/" + req.params.id); });
 
 app.post("/p/:id/approve", (req, res) => {
   const p = proposals.find(x => x.id == req.params.id);
